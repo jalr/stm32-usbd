@@ -103,15 +103,20 @@ impl<USB: UsbPeripheral> Endpoint<USB> {
             None => return,
         };
 
-        self.reg().modify(|_, w| {
+        self.reg().modify(|r, w| {
             Self::set_invariant_values(w);
             w.ctr_rx().clear_bit();
-            // dtog_rx
+            // The DTOG bits toggle when written with 1, so writing back their
+            // current value clears them. Without this a data toggle left over
+            // from a previous session survives the bus reset, and the device
+            // silently drops the first packet the host sends (or the host
+            // drops the first packet the device sends).
+            w.dtog_rx().bit(r.dtog_rx().bit_is_set());
             // stat_rx
             w.ep_type().bits(ep_type.bits());
             w.ep_kind().clear_bit();
             w.ctr_tx().clear_bit();
-            // dtog_tx
+            w.dtog_tx().bit(r.dtog_tx().bit_is_set());
             // stat_tx
             w.ea().bits(self.index)
         });
